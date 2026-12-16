@@ -7,16 +7,33 @@
   <title>NDC INVOICE SYSTEM</title>
   <link rel="stylesheet" href="style.css">
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="auth.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
 </head>
 
 <body>
+  <section id="hrLoginScreen" class="hr-login-screen" aria-label="Dealer sign in">
+    <form id="hrLoginForm" class="hr-login-card" autocomplete="on">
+      <div class="hr-login-logo">NDC</div>
+      <h2>HRInvoice · Dealer Login</h2>
+      <p>Sign in with the credentials provided by Next Dimension Customs.</p>
+      <label for="hrUsername">Dealer user ID</label>
+      <input id="hrUsername" name="username" autocomplete="username" required maxlength="32" placeholder="Enter user ID">
+      <label for="hrPassword">Password</label>
+      <input id="hrPassword" name="password" autocomplete="current-password" type="password" required placeholder="Enter password">
+      <button id="hrLoginButton" type="submit">Sign in securely</button>
+      <p id="hrLoginError" role="alert" aria-live="polite"></p>
+      <small>Accounts are created by NDC administration only. Session valid for 24 hours.</small>
+    </form>
+  </section>
+  <div id="hrAppShell" class="hr-app-shell" hidden>
+  <div class="hr-dealer-toolbar"><div><strong id="hrDealerIdentity">Dealer account</strong><span id="hrSessionExpiry"></span></div><button id="hrLogout" type="button">Log out</button></div>
 
   <header>
     <div class="brand">NDC • DOCUMENT TOOLS</div>
     <h1>NDC INVOICE SYSTEM</h1>
-    <p>Hero MotoCorp dealer invoice generator · Fixed dealer details · Live
+    <p>Dealer invoice generator · Verified dealer details · Live
       tax calculations · Print-ready layout</p>
   </header>
 
@@ -25,27 +42,14 @@
       <div class="panel-head">Invoice details</div>
       <div class="form-body">
 
-        <fieldset class="hidden">
-          <legend>Fixed Hero dealer details</legend>
-          <p class="hint">These details are fixed from your uploaded invoice
-            and will appear on every invoice.</p>
-
-          <input type="hidden" id="seller" value="VENKATESHWARA ENTERPRISES">
-          <input type="hidden" id="sellerAddress"
-            value="PLOT NO – 11&12 VINAYAKA NAGAR HYDERABAD ROAD, NIZAMABAD, NIZAMABAD, TELANGANA 503111">
-          <input type="hidden" id="gstin" value="36AARPN7319L4ZW">
-          <input type="hidden" id="sellerPhone" value="8462235533">
-          <input type="hidden" id="sellerState" value="TELANGANA">
-          <input type="hidden" id="stateCode" value="36">
-          <input type="hidden" id="dealer" value="Authorized Dealer: Hero MotoCorp Ltd.">
-
-          <div class="auto">VENKATESHWARA ENTERPRISES · Authorized Dealer:
-            Hero MotoCorp Ltd.</div>
-
-          <p class="hint">PLOT NO – 11&12 VINAYAKA NAGAR HYDERABAD ROAD,
-            NIZAMABAD, TELANGANA 503111</p>
-          <p class="hint">GSTIN: 36AARPN7319L4ZW · Contact: 8462235533 · State
-            Code: 36</p>
+        <fieldset class="hidden" aria-hidden="true">
+          <input type="hidden" id="seller" value="">
+          <input type="hidden" id="sellerAddress" value="">
+          <input type="hidden" id="gstin" value="">
+          <input type="hidden" id="sellerPhone" value="">
+          <input type="hidden" id="sellerState" value="">
+          <input type="hidden" id="stateCode" value="">
+          <input type="hidden" id="dealer" value="">
         </fieldset>
 
         <fieldset>
@@ -77,8 +81,8 @@
             </div>
 
             <div class="field">
-              <label>Invoice No. (10175BJ26S) </label>
-              <input id="invoiceNo" placeholder="Invoice number" value="10175BI26S">
+              <label>Invoice No.</label>
+              <input id="invoiceNo" placeholder="Invoice number" value="">
             </div>
 
             <div class="field">
@@ -146,7 +150,7 @@
 
             <div class="field">
               <label>Place of supply</label>
-              <input id="supply" value="TELANGANA, 36">
+              <input id="supply" placeholder="Place of supply">
             </div>
 
             <div class="field">
@@ -268,8 +272,7 @@
           </button>
         </div>
 
-        <p class="hint">For authorized personnel or users only. This invoice is issued on behalf of VENKATESHWARA
-          ENTERPRISES. Use only with proper authorization.</p>
+        <p class="hint">For authorized personnel only. The registered dealership is loaded from NDC Server and cannot be edited here.</p>
       </div>
     </section>
 
@@ -280,25 +283,25 @@
         <article class="invoice" id="invoice">
           <!-- HERO LOGO -->
           <div class="invoice-logo">
-            <img src="images/logo.jpeg" alt="Hero MotoCorp Logo" class="hero-company-logo">
+            <img id="hrDealerLogo" alt="Registered dealer logo" class="hero-company-logo" hidden>
           </div>
 
           <!-- SELLER DETAILS UNDER LOGO -->
           <div class="top">
-            <h2 id="pSeller">VENKATESHWARA ENTERPRISES</h2>
+            <h2 id="pSeller">—</h2>
             <div class="seller-sub" id="pSellerAddress">
-              PLOT NO – 11&12 VINAYAKA NAGAR HYDERABAD ROAD
+              —
             </div>
             <div class="seller-sub" id="pSellerState">
-              NIZAMABAD NIZAMABAD TELANGANA 503111
+              —
             </div>
             <div class="seller-sub">
-              <span id="pDealer">Authorized Dealer: Hero MotoCorp Ltd.</span>
-              <span> State Code: <span id="pStateCode">36</span></span>
+              <span id="pDealer">—</span>
+              <span> State Code: <span id="pStateCode">—</span></span>
             </div>
             <div class="seller-sub">
-              GSTIN: <span id="pGSTIN">36AARPN7319L4ZW</span>
-              Contact # <span id="pSellerPhone">8462235533</span>
+              <span id="pGSTIN">—</span>
+              <span id="pSellerPhone">—</span>
             </div>
           </div>
 
@@ -326,7 +329,7 @@
           <div class="meta">
             <div class="kv">
               <span class="key">Place of Supply</span>
-              <span id="pSupply">TELANGANA, 36</span>
+              <span id="pSupply">—</span>
             </div>
 
             <div class="kv">
@@ -464,21 +467,21 @@
 
               <!-- HERO APP IMAGE UNDER CUSTOMER SIGNATURE -->
               <div class="hero-app-promo">
-                <img src="images/download.jpeg" alt="Download the Hero app from the Play Store or App Store"
+                <img src="images/download.jpeg" alt="Download the manufacturer app"
                   class="hero-app-image">
               </div>
             </div>
 
             <div class="sign company-signature">
               <div>
-                For <span id="pSignSeller">VENKATESHWARA ENTERPRISES</span>
+                For <span id="pSignSeller">—</span>
               </div>
               <br>
               <br>
               <strong>Authorized Signatory</strong>
               <div class="signstamp container">
 
-                <img id="signStampImage" src="images/signstamp.png" alt="SIGN AND STAMP" class="hero-app-image ">
+                <img id="signStampImage" alt="Dealer signature and stamp" class="hero-app-image ">
               </div>
 
             </div>
@@ -552,6 +555,7 @@
   </section>
 
 
+  </div>
   <script src="script.js"></script>
 </body>
 
