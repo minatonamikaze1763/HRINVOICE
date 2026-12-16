@@ -32,6 +32,7 @@
     try {
       response = await fetch(API + path, {
         method: options.method || "GET", headers, cache: "no-store",
+        keepalive: options.keepalive === true,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
       });
     } catch (_) {
