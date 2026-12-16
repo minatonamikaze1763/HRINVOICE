@@ -1025,7 +1025,9 @@ async function generateInvoicePDF() {
   return pdfBlob;
 }
 
+let zipGenerationInProgress = false;
 async function generateInvoiceAndForm22ZIP() {
+  if (zipGenerationInProgress) return;
   if (!window.HRInvoiceAuth?.isAuthenticated()) return notifyError("Sign in to generate invoices.");
   if (!validateInvoiceFields()) return;
   const button = $("generateBundleBtn");
@@ -1034,6 +1036,7 @@ async function generateInvoiceAndForm22ZIP() {
 
   const originalText = button.textContent;
 
+  zipGenerationInProgress = true;
   button.disabled = true;
   button.textContent = "Generating PDFs...";
   // Persistent loading notification: no close button or timer.
@@ -1103,6 +1106,7 @@ async function generateInvoiceAndForm22ZIP() {
         "\n\nCheck the browser console for more details.",
     );
   } finally {
+    zipGenerationInProgress = false;
     button.disabled = false;
     button.textContent = originalText;
   }
@@ -1303,6 +1307,12 @@ $("insuranceIdv").addEventListener("input", () => {
    Ctrl + S = Generate Invoice + Form 22 ZIP
 ========================================= */
 
+let saveShortcutHeld = false;
+document.addEventListener("keyup", (event) => {
+  if (event.key.toLowerCase() === "s" || event.key === "Control") saveShortcutHeld = false;
+});
+window.addEventListener("blur", () => { saveShortcutHeld = false; });
+
 document.addEventListener("keydown", function (event) {
   // Ignore shortcuts while the user is using browser/system
   // combinations involving Alt or the Windows/Command key.
@@ -1324,13 +1334,10 @@ document.addEventListener("keydown", function (event) {
   // Ctrl + S: Generate Invoice + Form 22 ZIP
   if (key === "s") {
     event.preventDefault();
-
-    const generateButton = document.getElementById("generateBundleBtn");
-
-    if (generateButton && !generateButton.disabled) {
-      if (!validateInvoiceFields()) return;
-      generateButton.click();
-    }
+    // Holding Ctrl+S must not start another export after the first finishes.
+    if (event.repeat || saveShortcutHeld) return;
+    saveShortcutHeld = true;
+    generateInvoiceAndForm22ZIP();
   }
   if (key === "p") {
     event.preventDefault();
