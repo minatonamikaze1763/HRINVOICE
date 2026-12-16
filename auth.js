@@ -100,7 +100,7 @@
           method: "POST", body: { username: $("hrUsername").value.trim(), password: $("hrPassword").value },
         });
         token = result.token; expiresAt = Date.parse(result.expiresAt);
-        if (!expiryCheck || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error("Invalid session expiry.");
+        if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error("Invalid session expiry.");
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, expiresAt: result.expiresAt }));
         applyDealer(result.dealer);
         if (typeof window.restoreHRInvoiceDealerDraft === "function") await window.restoreHRInvoiceDealerDraft();
