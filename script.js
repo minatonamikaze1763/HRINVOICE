@@ -548,7 +548,7 @@ function update() {
 }
 
 /* Keep the invoice preview synchronized with form fields */
-document.querySelectorAll("input, textarea, select").forEach((el) => {
+document.querySelectorAll("#hrAppShell input, #hrAppShell textarea, #hrAppShell select").forEach((el) => {
   el.addEventListener("input", update);
   el.addEventListener("change", update);
 });
@@ -1147,7 +1147,7 @@ function collectInvoiceDraft() {
   const draft = {};
 
   document
-    .querySelectorAll("input[id], textarea[id], select[id]")
+    .querySelectorAll("#hrAppShell input[id], #hrAppShell textarea[id], #hrAppShell select[id]")
     .forEach((el) => {
       // Never save the invoice date in localStorage.
       if (dealerIdentityFields.has(el.id)) return;
@@ -1226,8 +1226,8 @@ function setCurrentInvoiceDate() {
 setCurrentInvoiceDate();
 
 // Save changes made to any form field.
-document.addEventListener("input", scheduleInvoiceDraftSave);
-document.addEventListener("change", scheduleInvoiceDraftSave);
+$("hrAppShell").addEventListener("input", scheduleInvoiceDraftSave);
+$("hrAppShell").addEventListener("change", scheduleInvoiceDraftSave);
 
 // Save immediately when the page becomes hidden or is closed.
 window.addEventListener("pagehide", () => {
