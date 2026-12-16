@@ -1025,6 +1025,13 @@ async function generateInvoicePDF() {
   return pdfBlob;
 }
 
+function updateDownloadFormatLabel() {
+  const button = $("generateBundleBtn");
+  if (!button || button.disabled) return;
+  button.textContent = $("downloadFormat")?.value === "pdf"
+    ? "Download Invoice + Form 22 PDFs (CTRL + S)"
+    : "Generate Invoice + Form 22 ZIP (CTRL + S)";
+}
 let zipGenerationInProgress = false;
 async function generateInvoiceAndForm22ZIP() {
   if (zipGenerationInProgress) return;
@@ -1034,13 +1041,15 @@ async function generateInvoiceAndForm22ZIP() {
 
   if (button.disabled) return;
 
-  const originalText = button.textContent;
+  const format = $("downloadFormat")?.value === "pdf" ? "pdf" : "zip";
+  const formatControl = $("downloadFormat");
 
   zipGenerationInProgress = true;
   button.disabled = true;
+  if (formatControl) formatControl.disabled = true;
   button.textContent = "Generating PDFs...";
   // Persistent loading notification: no close button or timer.
-  showDownloadToast("Generating Invoice + Form 22 ZIP...", "loading");
+  showDownloadToast("Generating Invoice + Form 22...", "loading");
   try {
     // Refresh identity from NDC Server before exporting documents.
     await window.HRInvoiceAuth.verify();
@@ -1050,7 +1059,7 @@ async function generateInvoiceAndForm22ZIP() {
       throw new Error("pdf-lib did not load.");
     }
 
-    if (!window.JSZip) {
+    if (format === "zip" && !window.JSZip) {
       throw new Error("JSZip did not load.");
     }
 
@@ -1064,55 +1073,55 @@ async function generateInvoiceAndForm22ZIP() {
       generateInvoicePDF(),
     ]);
 
-    // Package them into a ZIP.
-    const zip = new JSZip();
-
-    zip.file("Form22.pdf", form22Blob);
-    zip.file("Invoice.pdf", invoiceBlob);
-
-    const zipBlob = await zip.generateAsync({
-      type: "blob",
-      compression: "DEFLATE",
-      compressionOptions: {
-        level: 6,
-      },
-    });
-
-    // Trigger the ZIP download.
-    const url = URL.createObjectURL(zipBlob);
-    const link = document.createElement("a");
-
     const invoiceNumber = value("invoiceNo") || "Invoice";
-    const zipFilename = `${invoiceNumber}_Invoice_Form22.zip`;
-    link.href = url;
-    link.download = zipFilename;
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    // Show the download confirmation.
-    showDownloadToast(`${zipFilename} downloaded successfully`, "success");
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const download = (blob, filename) => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    };
+    if (format === "pdf") {
+      download(invoiceBlob, `${invoiceNumber}_Invoice.pdf`);
+      await new Promise(resolve => setTimeout(resolve, 500));
+      download(form22Blob, `${invoiceNumber}_Form22.pdf`);
+      showDownloadToast("Both PDF downloads requested. Allow multiple downloads if prompted.", "success");
+    } else {
+      const zip = new JSZip();
+      zip.file("Form22.pdf", form22Blob);
+      zip.file("Invoice.pdf", invoiceBlob);
+      const zipBlob = await zip.generateAsync({
+        type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 },
+      });
+      const zipFilename = `${invoiceNumber}_Invoice_Form22.zip`;
+      download(zipBlob, zipFilename);
+      showDownloadToast(`${zipFilename} download requested`, "success");
+    }
   } catch (error) {
-    console.error("Invoice/Form 22 ZIP generation failed:", error);
+    console.error("Invoice/Form 22 Document generation failed:", error);
     notifyError(
-      `ZIP generation failed: ${error.message || "Unknown error"}`,
+      `Document generation failed: ${error.message || "Unknown error"}`,
       6000,
     );
     alert(
-      "Could not generate the ZIP.\n\n" +
+      "Could not generate the documents.\n\n" +
         error.message +
         "\n\nCheck the browser console for more details.",
     );
   } finally {
     zipGenerationInProgress = false;
     button.disabled = false;
-    button.textContent = originalText;
+    if (formatControl) formatControl.disabled = false;
+    updateDownloadFormatLabel();
   }
 }
 
 $("generateBundleBtn").addEventListener("click", generateInvoiceAndForm22ZIP);
+$("downloadFormat")?.addEventListener("change", updateDownloadFormatLabel);
+updateDownloadFormatLabel();
 
 /* ==========================================
    INVOICE AUTO-SAVE + RELOAD PROTECTION
@@ -1154,7 +1163,7 @@ window.restoreHRInvoiceDealerDraft = async function () {
   } finally { isRestoringDraft = false; }
   normalizeInvoiceNumber();
   $("cgstRate").value = $("sgstRate").value = $("evVehicle").checked ? 2.5 : 9;
-  toggleSignStamp(false); toggleHpField(); updatePageTitle();
+  toggleSignStamp(false); toggleHpField(); updatePageTitle(); updateDownloadFormatLabel();
   savedDealerFields = collectInvoiceDraft(); draftReady = true;
   update();
 };
