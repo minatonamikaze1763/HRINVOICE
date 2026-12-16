@@ -1117,23 +1117,38 @@ $("generateBundleBtn").addEventListener("click", generateInvoiceAndForm22ZIP);
 const DRAFT_STORAGE_KEY = "ndc_invoice_draft_v1"; // Legacy key is never used for dealer data.
 const dealerIdentityFields = new Set(["seller", "sellerAddress", "gstin", "sellerPhone", "sellerState", "stateCode", "dealer"]);
 let remoteDraftTimer = null;
+let savedDealerFields = {};
+let draftReady = false;
+let draftQueue = Promise.resolve();
+window.resetHRInvoiceDraft = () => { draftReady = false; clearTimeout(remoteDraftTimer); clearTimeout(draftSaveTimer); savedDealerFields = {}; };
 
 window.updateHRInvoiceDealerPreview = () => update();
 
 window.restoreHRInvoiceDealerDraft = async function () {
   if (!window.HRInvoiceAuth?.isAuthenticated()) return;
   const response = await window.HRInvoiceAuth.request("/api/hrinvoice/draft");
-  if (!response.draft) { update(); return; }
+  draftReady = false;
+  for (const el of document.querySelectorAll("#hrAppShell .form-body input, #hrAppShell .form-body textarea, #hrAppShell .form-body select")) {
+    if (dealerIdentityFields.has(el.id) || el.id === "supply") continue;
+    if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
+    else if (el.tagName === "SELECT") el.selectedIndex = Math.max(0, Array.from(el.options).findIndex(o => o.defaultSelected));
+    else el.value = el.defaultValue;
+  }
+  setCurrentInvoiceDate();
   isRestoringDraft = true;
   try {
-    for (const [id, field] of Object.entries(response.draft)) {
-      if (dealerIdentityFields.has(id) || ["date", "evVehicle", "cgstRate", "sgstRate", "includeSignStamp"].includes(id)) continue;
+    for (const [id, field] of Object.entries(response.draft || {})) {
+      if (dealerIdentityFields.has(id) || ["date", "cgstRate", "sgstRate"].includes(id)) continue;
       const el = $(id);
       if (!el || !field || el.type === "file" || el.type === "password") continue;
       if (el.type === "checkbox" || el.type === "radio") el.checked = Boolean(field.checked);
       else if (typeof field.value === "string") el.value = field.value;
     }
   } finally { isRestoringDraft = false; }
+  normalizeInvoiceNumber();
+  $("cgstRate").value = $("sgstRate").value = $("evVehicle").checked ? 2.5 : 9;
+  toggleSignStamp(false); toggleHpField(); updatePageTitle();
+  savedDealerFields = collectInvoiceDraft(); draftReady = true;
   update();
 };
 
@@ -1152,8 +1167,6 @@ function collectInvoiceDraft() {
       // Never save the invoice date in localStorage.
       if (dealerIdentityFields.has(el.id)) return;
       if (el.id === "date") return;
-      if (el.id === "includeSignStamp") return;
-      if (el.id === "evVehicle") return;
       if (el.id === "cgstRate") return;
       if (el.id === "sgstRate") return;
       // File inputs and passwords cannot be restored safely.
@@ -1178,18 +1191,22 @@ function collectInvoiceDraft() {
 
 // Save current form values locally in this browser.
 function saveInvoiceDraft(flushImmediately = false) {
-  if (isRestoringDraft || !window.HRInvoiceAuth?.isAuthenticated()) return;
+  if (!draftReady || isRestoringDraft || !window.HRInvoiceAuth?.isAuthenticated()) return Promise.resolve();
   clearTimeout(remoteDraftTimer);
-  const fields = collectInvoiceDraft();
-  // MongoDB draft is scoped to authenticated dealer on server; no shared localStorage.
-  const persist = () => {
-    window.HRInvoiceAuth.request("/api/hrinvoice/draft", {
-      method: "PUT", body: { fields }, keepalive: flushImmediately,
-    }).catch(error => console.error("Dealer draft save failed:", error.message));
+  const account = window.HRInvoiceAuth.getDealer()?.id;
+  const persist = async () => {
+    if (!draftReady || window.HRInvoiceAuth.getDealer()?.id !== account) return;
+    const current = collectInvoiceDraft();
+    const fields = Object.fromEntries(Object.entries(current).filter(([key, val]) => JSON.stringify(val) !== JSON.stringify(savedDealerFields[key])));
+    if (!Object.keys(fields).length) return;
+    await window.HRInvoiceAuth.request("/api/hrinvoice/draft", { method: "PATCH", body: { fields }, keepalive: flushImmediately });
+    if (draftReady && window.HRInvoiceAuth.getDealer()?.id === account) Object.assign(savedDealerFields, fields);
   };
-  if (flushImmediately) persist();
-  else remoteDraftTimer = setTimeout(persist, 250);
+  const enqueue = () => { draftQueue = draftQueue.catch(() => {}).then(persist); return draftQueue; };
+  if (flushImmediately) return enqueue().catch(error => { console.error("Dealer draft save failed:", error.message); throw error; });
+  remoteDraftTimer = setTimeout(() => enqueue().catch(error => notifyError("Account settings not saved: " + error.message)), 250);
 }
+window.flushHRInvoiceDraft = () => { clearTimeout(draftSaveTimer); return saveInvoiceDraft(true); };
 
 // Debounce frequent keystrokes slightly.
 function scheduleInvoiceDraftSave() {
@@ -1232,14 +1249,14 @@ $("hrAppShell").addEventListener("change", scheduleInvoiceDraftSave);
 // Save immediately when the page becomes hidden or is closed.
 window.addEventListener("pagehide", () => {
   clearTimeout(draftSaveTimer);
-  saveInvoiceDraft(true);
+  saveInvoiceDraft(true).catch(() => {});
 });
 
 // Warn before an accidental reload or tab close.
 window.addEventListener("beforeunload", (event) => {
   // Ensure the latest values are saved before leaving.
   clearTimeout(draftSaveTimer);
-  saveInvoiceDraft(true);
+  saveInvoiceDraft(true).catch(() => {});
 
   event.preventDefault();
   event.returnValue = "";
