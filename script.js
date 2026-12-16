@@ -808,27 +808,30 @@ async function generateForm22PDF() {
   // Keep the repository's exact EV template filename (case matters on hosts).
   const form22File = $("evVehicle")?.checked ? "./ev22.PDF" : "./22.pdf";
 
-  // Browsers block fetch(file://...) even when index.html and the PDFs are
-  // in the same directory. A user-selected local template is supported
-  // separately below; hosted HTTP(S) pages load the bundled templates.
+  let templateBytes;
   if (window.location.protocol === "file:") {
-    throw new Error(
-      "PDF templates cannot be fetched from a file:// page. Open HRInvoice " +
-        "using a local web server (for example, run 'python -m http.server 8000' " +
-        "in the project folder and open http://localhost:8000), or host it " +
-        "on an HTTPS website."
-    );
+    // Local file:// pages have opaque origins; browsers block fetch(file://).
+    // Let users explicitly select their bundled PDF without bypassing security.
+    const fileInput = $("form22TemplateFile");
+    const expectedName = $("evVehicle")?.checked ? "ev22.PDF" : "22.pdf";
+    const selectedFile = fileInput?.files?.[0];
+    if (!selectedFile || selectedFile.name.toLowerCase() !== expectedName.toLowerCase()) {
+      throw new Error(
+        `For local use, select ${expectedName} in the Form 22 template picker ` +
+        "before generating the ZIP."
+      );
+    }
+    templateBytes = await selectedFile.arrayBuffer();
+  } else {
+    const response = await fetch(form22File, { cache: "no-store" });
+    if (!response.ok) {
+      throw new Error(
+        `Could not load Form 22 template (${form22File}; HTTP ${response.status}). ` +
+          "Make sure the PDF exists beside index.html."
+      );
+    }
+    templateBytes = await response.arrayBuffer();
   }
-
-  const response = await fetch(form22File, { cache: "no-store" });
-  if (!response.ok) {
-    throw new Error(
-      `Could not load Form 22 template (${form22File}; HTTP ${response.status}). ` +
-        "Make sure the PDF exists beside index.html."
-    );
-  }
-
-  const templateBytes = await response.arrayBuffer();
 
   const pdfDoc = await PDFLib.PDFDocument.load(templateBytes);
 
