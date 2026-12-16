@@ -11,6 +11,7 @@
   const $ = id => document.getElementById(id);
 
   function clearSession() {
+    window.resetHRInvoiceDraft?.();
     token = "";
     dealer = null;
     expiresAt = 0;
@@ -124,7 +125,7 @@
       finally { button.disabled = false; }
     });
     $("hrLogout").addEventListener("click", async () => {
-      try { if (token) await request("/api/hrinvoice/auth/logout", { method: "POST", body: {} }); }
+      try { if (token) { await window.flushHRInvoiceDraft?.(); await request("/api/hrinvoice/auth/logout", { method: "POST", body: {} }); } }
       catch (_) {} finally { clearSession(); }
     });
     restore();
