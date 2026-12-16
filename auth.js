@@ -157,22 +157,7 @@
     });
     loading("Checking session…");
     restore().finally(() => loading(""));
-    async function recheck() {
-      if (busy || !token || document.hidden) return;
-      if (!expiryCheck()) return;
-      loading("Checking session…");
-      try {
-        const result = await request("/api/hrinvoice/auth/me");
-        expiresAt = Math.min(expiresAt, Date.parse(result.expiresAt));
-        applyDealer(result.dealer);
-      } catch (error) {
-        clearSession();
-        $("hrLoginError").textContent = error.message;
-        notifyError(error.message);
-      } finally { loading(""); }
-    }
-    window.addEventListener("pageshow", event => { if (event.persisted) recheck(); });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) recheck(); });
+
   });
   window.HRInvoiceAuth = {
     verify: async () => { if (!expiryCheck()) throw new Error("Dealer session expired. Sign in again."); const r = await request("/api/hrinvoice/auth/me"); applyDealer(r.dealer); return r.dealer; },
