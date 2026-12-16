@@ -1122,7 +1122,10 @@ let draftReady = false;
 let draftQueue = Promise.resolve();
 window.resetHRInvoiceDraft = () => { draftReady = false; clearTimeout(remoteDraftTimer); clearTimeout(draftSaveTimer); savedDealerFields = {}; };
 
-window.updateHRInvoiceDealerPreview = () => update();
+window.updateHRInvoiceDealerPreview = () => {
+  toggleSignStamp(false);
+  update();
+};
 
 window.restoreHRInvoiceDealerDraft = async function () {
   if (!window.HRInvoiceAuth?.isAuthenticated()) return;
@@ -1383,7 +1386,7 @@ if (includeSignStamp && signStampImage) {
   toggleSignStamp();
 
   // Apply changes immediately to the invoice preview.
-  includeSignStamp.addEventListener("change", toggleSignStamp);
+  includeSignStamp.addEventListener("change", () => toggleSignStamp(true));
 }
 
 /* ==========================================
