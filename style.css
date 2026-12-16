@@ -1602,3 +1602,36 @@ textarea:read-only:focus {
 .hr-dealer-toolbar span { font-size: 12px; color: #b7bbbf; }
 .hr-dealer-toolbar button { cursor: pointer; padding: 8px 12px; }
 @media (max-width: 600px) { .hr-dealer-toolbar { flex-wrap: wrap; } }
+
+/* NDC workspace design system — screen only; invoice paper remains unchanged. */
+@media screen {
+  .hr-app-shell { --workspace-width: 1600px; --workspace-gutter: clamp(16px, 3vw, 40px); font-family: Inter, "Segoe UI", Arial, sans-serif; }
+  .hr-app-shell > .hr-dealer-toolbar, .hr-app-shell > header, .hr-app-shell > main {
+    width: calc(100% - 2 * var(--workspace-gutter)); max-width: var(--workspace-width); margin-inline: auto;
+  }
+  .hr-app-shell > .hr-dealer-toolbar {
+    margin-top: 20px; padding: 16px 20px; background: #121212; border: 1px solid #343027; border-radius: 12px;
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  }
+  .hr-dealer-toolbar .hr-nav-brand, .hr-dealer-toolbar .hr-nav-actions { display: flex; align-items: center; gap: 12px; }
+  .hr-dealer-toolbar .hr-brand-mark { display: grid; place-items: center; width: 48px; height: 44px; border: 1px solid #66552b; border-radius: 9px; background: #211c12; color: #e3c46b; font-size: 15px; font-weight: 800; letter-spacing: 1px; }
+  .hr-nav-brand strong, .hr-nav-account strong { font-size: 13px; overflow-wrap: anywhere; }
+  .hr-dealer-toolbar .hr-nav-account { margin-left: auto; min-width: 0; text-align: right; }
+  .hr-dealer-toolbar .hr-nav-actions { flex-shrink: 0; }
+  .hr-nav-actions .notification-center-btn { position: static; box-shadow: none; }
+  #hrLogout { background: #211c12; color: #e3c46b; border: 1px solid #66552b; }
+  .hr-nav-actions button { min-height: 40px; padding: 9px 14px; border-radius: 8px; font: inherit; font-weight: 600; }
+  .hr-app-shell > header { background: transparent; border: 0; padding: 28px 0 22px; }
+  .hr-app-shell > header h1 { font-size: clamp(24px, 2.5vw, 34px); letter-spacing: -.5px; }
+  .hr-app-shell > header p { font-size: 14px; line-height: 1.6; }
+  .hr-app-shell > main { padding: 0 0 32px; gap: 20px; grid-template-columns: minmax(340px, 440px) minmax(0, 1fr); }
+  .hr-app-shell .panel { border-color: #302d26; border-radius: 12px; }
+  .hr-app-shell .panel-head { padding: 16px 20px; background: #171611; color: #e3c46b; }
+  .hr-app-shell .form-body { padding: 18px; gap: 18px; }
+  .hr-app-shell .form-body input:not([type="checkbox"]), .hr-app-shell .form-body select { min-height: 40px; }
+  .hr-app-shell .form-body input:focus, .hr-app-shell .form-body textarea:focus, .hr-app-shell .form-body select:focus { box-shadow: 0 0 0 2px #d7bd5526; }
+  .hr-app-shell .notification-panel { top: 92px; right: max(var(--workspace-gutter), calc((100vw - var(--workspace-width)) / 2)); }
+  @media (max-width: 950px) { .hr-app-shell > main { grid-template-columns: minmax(0, 1fr); } .hr-dealer-toolbar .hr-nav-account { text-align: left; margin-left: 0; } .hr-dealer-toolbar .hr-nav-actions { margin-left: auto; } }
+  @media (max-width: 600px) { .hr-app-shell > .hr-dealer-toolbar { padding: 12px; gap: 12px; margin-top: 12px; } .hr-dealer-toolbar .hr-nav-account { flex: 1 1 100%; } .hr-dealer-toolbar .hr-nav-actions { margin-left: 0; } .hr-app-shell > header { padding: 22px 0 18px; } .hr-app-shell .notification-panel { top: 160px; max-height: calc(100dvh - 180px); } }
+}
+@media print { .hr-dealer-toolbar, .notification-center-btn, .notification-panel, .download-toast { display: none !important; } }
