@@ -72,6 +72,8 @@
       if (record.logoUrl) { logo.src = record.logoUrl; logo.hidden = false; }
       else { logo.removeAttribute("src"); logo.hidden = true; }
     }
+    const heroPromo = document.querySelector(".hero-app-promo");
+    if (heroPromo) heroPromo.hidden = !/hero/i.test(record.brand || "");
     const stamp = $("signStampImage");
     if (stamp) {
       if (record.stampUrl) stamp.src = record.stampUrl;
