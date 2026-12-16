@@ -251,6 +251,15 @@
           </div>
         </fieldset>
 
+        <div id="localForm22Picker" class="field full" style="display: none;">
+          <label for="form22TemplateFile">Local Form 22 PDF template</label>
+          <input id="form22TemplateFile" type="file" accept=".pdf,application/pdf">
+          <p class="hint">When opening this page directly from your computer, select
+            22.pdf (regular vehicle) or ev22.PDF (electric vehicle) from the
+            HRInvoice folder before generating the ZIP. On a hosted site, the
+            bundled template is loaded automatically.</p>
+        </div>
+
         <div class="actions">
 
           <label class="stamp-toggle">
@@ -552,6 +561,12 @@
   </section>
 
 
+  <script>
+    // Only show the file picker for direct local-file usage; HTTP(S) stays automatic.
+    if (window.location.protocol === "file:") {
+      document.getElementById("localForm22Picker").style.display = "";
+    }
+  </script>
   <script src="script.js"></script>
 </body>
 
