@@ -1029,6 +1029,7 @@ async function generateInvoicePDF() {
 }
 
 async function generateInvoiceAndForm22ZIP() {
+  if (!window.HRInvoiceAuth?.isAuthenticated()) return notifyError("Sign in to generate invoices.");
   if (!validateInvoiceFields()) return;
   const button = $("generateBundleBtn");
 
@@ -1041,7 +1042,8 @@ async function generateInvoiceAndForm22ZIP() {
   // Persistent loading notification: no close button or timer.
   showDownloadToast("Generating Invoice + Form 22 ZIP...", "loading");
   try {
-    // Refresh invoice preview from the latest input values.
+    // Refresh identity from NDC Server before exporting documents.
+    await window.HRInvoiceAuth.verify();
     update();
 
     if (!window.PDFLib) {
@@ -1115,7 +1117,29 @@ $("generateBundleBtn").addEventListener("click", generateInvoiceAndForm22ZIP);
    INVOICE AUTO-SAVE + RELOAD PROTECTION
 ========================================== */
 
-const DRAFT_STORAGE_KEY = "ndc_invoice_draft_v1";
+const DRAFT_STORAGE_KEY = "ndc_invoice_draft_v1"; // Legacy key is never used for dealer data.
+const dealerIdentityFields = new Set(["seller", "sellerAddress", "gstin", "sellerPhone", "sellerState", "stateCode", "dealer"]);
+let remoteDraftTimer = null;
+
+window.updateHRInvoiceDealerPreview = () => update();
+
+window.restoreHRInvoiceDealerDraft = async function () {
+  if (!window.HRInvoiceAuth?.isAuthenticated()) return;
+  const response = await window.HRInvoiceAuth.request("/api/hrinvoice/draft");
+  if (!response.draft) { update(); return; }
+  isRestoringDraft = true;
+  try {
+    for (const [id, field] of Object.entries(response.draft)) {
+      if (dealerIdentityFields.has(id) || ["date", "evVehicle", "cgstRate", "sgstRate", "includeSignStamp"].includes(id)) continue;
+      const el = $(id);
+      if (!el || !field || el.type === "file" || el.type === "password") continue;
+      if (el.type === "checkbox" || el.type === "radio") el.checked = Boolean(field.checked);
+      else if (typeof field.value === "string") el.value = field.value;
+    }
+  } finally { isRestoringDraft = false; }
+  update();
+};
+
 
 let draftSaveTimer = null;
 let isRestoringDraft = false;
@@ -1129,6 +1153,7 @@ function collectInvoiceDraft() {
     .querySelectorAll("input[id], textarea[id], select[id]")
     .forEach((el) => {
       // Never save the invoice date in localStorage.
+      if (dealerIdentityFields.has(el.id)) return;
       if (el.id === "date") return;
       if (el.id === "includeSignStamp") return;
       if (el.id === "evVehicle") return;
@@ -1156,23 +1181,14 @@ function collectInvoiceDraft() {
 
 // Save current form values locally in this browser.
 function saveInvoiceDraft() {
-  if (isRestoringDraft) return;
-
-  try {
-    const draft = collectInvoiceDraft();
-
-    localStorage.setItem(
-      DRAFT_STORAGE_KEY,
-      JSON.stringify({
-        savedAt: new Date().toISOString(),
-        fields: draft,
-      }),
-    );
-
-    console.log("Invoice draft auto-saved.");
-  } catch (error) {
-    console.error("Could not save invoice draft:", error);
-  }
+  if (isRestoringDraft || !window.HRInvoiceAuth?.isAuthenticated()) return;
+  clearTimeout(remoteDraftTimer);
+  const fields = collectInvoiceDraft();
+  // MongoDB draft is scoped to authenticated dealer on server; no shared localStorage.
+  remoteDraftTimer = setTimeout(() => {
+    window.HRInvoiceAuth.request("/api/hrinvoice/draft", { method: "PUT", body: { fields } })
+      .catch(error => console.error("Dealer draft save failed:", error.message));
+  }, 250);
 }
 
 // Debounce frequent keystrokes slightly.
@@ -1185,58 +1201,10 @@ function scheduleInvoiceDraftSave() {
 }
 
 // Restore previously saved values.
-function restoreInvoiceDraft() {
-  let saved;
+// Dealer drafts restore only after server authentication (see auth.js).
+const invoiceDraftRestored = false;
+try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (_) {}
 
-  try {
-    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-
-    if (!raw) return false;
-
-    saved = JSON.parse(raw);
-
-    if (!saved || !saved.fields) return false;
-  } catch (error) {
-    console.error("Could not read saved invoice draft:", error);
-    return false;
-  }
-
-  isRestoringDraft = true;
-
-  try {
-    Object.entries(saved.fields).forEach(([id, field]) => {
-      const el = $(id);
-      if (id === "includeSignStamp") return;
-      if (id === "evVehicle") return;
-      if (id === "cgstRate") return;
-      if (id === "sgstRate") return;
-      if (!el || !field) return;
-      if (el.type === "file" || el.type === "password") return;
-
-      if (el.type === "checkbox" || el.type === "radio") {
-        el.checked = Boolean(field.checked);
-      } else if (typeof field.value === "string") {
-        // Do not overwrite a field with an incompatible input type.
-        el.value = field.value;
-      }
-    });
-  } finally {
-    isRestoringDraft = false;
-  }
-
-  console.log(
-    "Invoice draft restored.",
-    saved.savedAt ? "Last saved: " + saved.savedAt : "",
-  );
-
-  return true;
-}
-
-// Restore all saved invoice fields except the date.
-const invoiceDraftRestored = restoreInvoiceDraft();
-if (invoiceDraftRestored) {
-  notifyDraftRestored();
-}
 // Always initialize the invoice date using the current local time.
 function setCurrentInvoiceDate() {
   const dateField = $("date");
@@ -1279,10 +1247,10 @@ window.addEventListener("beforeunload", (event) => {
 
 // Optional: clear the saved draft when deliberately starting fresh.
 function deleteSavedInvoiceDraft() {
-  try {
-    localStorage.removeItem(DRAFT_STORAGE_KEY);
-  } catch (error) {
-    console.error("Could not delete saved draft:", error);
+  clearTimeout(remoteDraftTimer);
+  if (window.HRInvoiceAuth?.isAuthenticated()) {
+    window.HRInvoiceAuth.request("/api/hrinvoice/draft", { method: "DELETE" })
+      .catch(error => console.error("Dealer draft deletion failed:", error.message));
   }
 }
 
