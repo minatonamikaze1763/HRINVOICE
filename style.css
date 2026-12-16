@@ -1652,3 +1652,56 @@ textarea:read-only:focus {
 .hr-confirm-actions button[value="confirm"] { background:#e3c46b; color:#17130a; font-weight:700; }
 @media(prefers-reduced-motion:reduce){.hr-loading-spinner{animation:none}}
 @media print{.hr-page-loading,.hr-confirm-dialog{display:none!important}}
+
+/* Official NDC portfolio design tokens — application chrome only. */
+@media screen {
+  :root {
+    color-scheme: dark;
+    --bg:#090909; --panel:#191919; --panel2:#101010;
+    --text:#f7f3e9; --muted:#a9a49a; --line:rgba(255,255,255,.11);
+    --gold:#d7bd55; --gold2:#a78d2c; --danger:#ff7777;
+    --ui-font:"DM Sans","Segoe UI",sans-serif;
+    --heading-font:"Space Grotesk","Segoe UI",sans-serif;
+  }
+  body,.hr-app-shell,.hr-page-loading,.hr-confirm-dialog,.download-toast {font-family:var(--ui-font);color:var(--text);}
+  body {background:var(--bg);line-height:1.5;}
+  .hr-app-shell > header h1,.hr-login-card h2,.hr-confirm-dialog h2,.notification-panel h3,.hr-nav-brand strong,.hr-brand-mark,.hr-login-logo {font-family:var(--heading-font);}
+  .hr-app-shell > .hr-dealer-toolbar,.hr-app-shell .panel,.hr-login-card,.hr-confirm-dialog,.notification-panel,.download-toast {background:var(--panel);border-color:var(--line);}
+  .hr-app-shell .panel-head,.notification-panel-header,.notification-panel-footer {background:var(--panel2);color:var(--text);border-color:var(--line);}
+  .hr-app-shell legend,.hr-login-card h2,.hr-confirm-dialog h2 {color:var(--text);}
+  .hr-app-shell legend {font-weight:600;letter-spacing:.04em;}
+  .hr-login-screen {background:var(--bg);overflow:auto;}
+  .hr-login-card {border-radius:18px;gap:14px;}
+  .hr-login-card p,.hr-login-card small,.hr-confirm-dialog p,.hr-dealer-toolbar span,.hr-loading-card small {color:var(--muted);}
+  .hr-login-logo,.hr-dealer-toolbar .hr-brand-mark,.brand {color:var(--gold);}
+  .hr-dealer-toolbar .hr-brand-mark {background:var(--panel2);border-color:var(--line);}
+  .hr-app-shell .form-body input:not([type="checkbox"]),.hr-app-shell .form-body select,.hr-app-shell .form-body textarea,.hr-login-card input {background:var(--bg);border:1px solid #383838;color:var(--text);border-radius:8px;font-family:var(--ui-font);}
+  .hr-app-shell .form-body input[readonly],.hr-app-shell .form-body textarea[readonly] {background:#222;color:#bdb8ae;border-color:#383838;}
+  .hr-app-shell .form-body input:focus,.hr-app-shell .form-body select:focus,.hr-app-shell .form-body textarea:focus,.hr-login-card input:focus {border-color:var(--gold);box-shadow:0 0 0 2px #d7bd5526;}
+  input::placeholder,textarea::placeholder {color:#918d85;opacity:1;}
+  button,.hr-login-card button,.hr-confirm-actions button,#hrLogout,.hr-nav-actions button {font-family:var(--ui-font);font-weight:600;border-radius:8px;background:#252525;color:var(--text);border:1px solid #414141;transition:background .15s,border-color .15s;}
+  button:hover:not(:disabled),#hrLogout:hover:not(:disabled),.hr-nav-actions button:hover:not(:disabled) {background:#303030;border-color:#626262;filter:none;}
+  #hrLoginButton,#generateBundleBtn {background:var(--gold);color:#171207;border:1px solid var(--gold);font-weight:700;}
+  #hrLoginButton:hover:not(:disabled),#generateBundleBtn:hover:not(:disabled) {background:#f0d67a;border-color:#f0d67a;}
+  #clearBtn,.hr-confirm-actions button[value="confirm"] {background:#351919;color:#ffb3b3;border:1px solid #874040;}
+  #clearBtn:hover:not(:disabled),.hr-confirm-actions button[value="confirm"]:hover:not(:disabled) {background:#502323;border-color:var(--danger);}
+  button:focus-visible {outline:2px solid var(--gold);outline-offset:3px;}
+  button:disabled {opacity:.5;cursor:not-allowed;}
+  .stamp-toggle,.auto {background:var(--panel2);border-color:var(--line);color:var(--text);}
+  .stamp-toggle:hover {background:#252525;border-color:#626262;}
+  .stamp-toggle input[type="checkbox"]:checked {background:var(--gold);border-color:var(--gold);}
+  input[type="checkbox"] {accent-color:var(--gold);}
+  .preview-wrap {background:#242424;}
+  .hr-page-loading {background:#090909f5;}
+  .hr-loading-spinner {border-color:#393939;border-top-color:var(--gold);}
+  #hrLoginError {color:var(--danger);}
+  .notification-clear-btn,.notification-close-btn {color:var(--text);}
+  .download-toast.toast-success {border-color:#65c58a;}
+  .download-toast.toast-danger {border-color:var(--danger);}
+  .download-toast.toast-info {border-color:#60a5fa;}
+  .download-toast.toast-loading {border-color:var(--gold);}
+  .toast-close,.toast-close:hover:not(:disabled) {background:transparent;border:0;color:var(--text);}
+  .invoice {color-scheme:light;background:var(--paper);color:var(--ink);font-family:Arial,Helvetica,sans-serif;}
+  .actions button:not(.hidden) {flex:1 1 100%;min-height:44px;}
+}
+@media (prefers-reduced-motion:reduce) {button {transition:none!important;}}
