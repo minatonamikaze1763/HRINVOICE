@@ -485,19 +485,16 @@ function update() {
         timeStyle: "short",
       })
     : "—";
-  safe("pSeller", value("seller"));
-  safe("pSellerAddress", value("sellerAddress"));
-  safe(
-    "pSellerState",
-    value("sellerState") + " • State Code: " + (value("stateCode") || "—"),
-  );
-  safe("pDealer", value("dealer"));
-  safe("pGSTIN", "GSTIN: " + (value("gstin") || "—"));
-  safe(
-    "pSellerPhone",
-    value("sellerPhone") ? "Contact # " + value("sellerPhone") : "",
-  );
-  safe("pInvoiceNo", "10175BJ26S" + value("invoiceNo"));
+  // Render registered seller identity from the authenticated server response,
+  // never from editable DOM fields or saved drafts.
+  const registeredDealer = window.HRInvoiceAuth?.getDealer();
+  safe("pSeller", registeredDealer?.name || "");
+  safe("pSellerAddress", registeredDealer?.address || "");
+  safe("pSellerState", registeredDealer ? registeredDealer.state + " • State Code: " + registeredDealer.stateCode : "");
+  safe("pDealer", registeredDealer ? "Authorized Dealer: " + registeredDealer.brand : "");
+  safe("pGSTIN", registeredDealer ? "GSTIN: " + registeredDealer.gstin : "");
+  safe("pSellerPhone", registeredDealer?.phone ? "Contact # " + registeredDealer.phone : "");
+  safe("pInvoiceNo", (registeredDealer?.invoicePrefix || "") + value("invoiceNo"));
   safe("pDate", fmtDate);
   safe("pSupply", value("supply"));
   safe("pContactId", value("contactId"));
@@ -506,7 +503,7 @@ function update() {
   safe("pAddress", value("address"));
   safe("pPhone", value("phone"));
   safe("pPayment", value("payment"));
-  safe("pStateCode", value("stateCode"));
+  safe("pStateCode", registeredDealer?.stateCode || "");
   safe("pModel", value("model"));
   safe("pVariantCode", value("variantCode"));
   safe("pVariantName", value("variantName"));
@@ -543,7 +540,7 @@ function update() {
   safe("pWords", "Rupees " + numberToWords(total) + " Only");
   safe("pNote", value("note"));
   safe("pRemarks", value("remarks"));
-  safe("pSignSeller", value("seller"));
+  safe("pSignSeller", registeredDealer?.name || "");
   $("calcSummary").textContent =
     ex > 0
       ? `Calculated taxable value: ${money(taxable)} • CGST: ${money(cgst)} • SGST: ${money(sgst)} • Total: ${money(total)}`
