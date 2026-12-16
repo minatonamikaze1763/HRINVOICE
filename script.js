@@ -1351,7 +1351,7 @@ const signStampImage = $("signStampImage");
 function toggleSignStamp(showNotification = false) {
   if (!includeSignStamp || !signStampImage) return;
 
-  signStampImage.classList.toggle("hidden", !includeSignStamp.checked);
+  signStampImage.classList.toggle("hidden", !includeSignStamp.checked || !window.HRInvoiceAuth?.getDealer()?.stampUrl);
   if (showNotification) {
     notifyInfo(
       includeSignStamp.checked
