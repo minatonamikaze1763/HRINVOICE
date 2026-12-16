@@ -805,15 +805,26 @@ async function generateForm22PDF() {
 
   const data = getForm22Data();
 
-  const form22File = $("evVehicle")?.checked ? "./ev22.pdf" : "./22.pdf";
+  // Keep the repository's exact EV template filename (case matters on hosts).
+  const form22File = $("evVehicle")?.checked ? "./ev22.PDF" : "./22.pdf";
 
-  const response = await fetch(form22File, {
-    cache: "no-store",
-  });
+  // Browsers block fetch(file://...) even when index.html and the PDFs are
+  // in the same directory. A user-selected local template is supported
+  // separately below; hosted HTTP(S) pages load the bundled templates.
+  if (window.location.protocol === "file:") {
+    throw new Error(
+      "PDF templates cannot be fetched from a file:// page. Open HRInvoice " +
+        "using a local web server (for example, run 'python -m http.server 8000' " +
+        "in the project folder and open http://localhost:8000), or host it " +
+        "on an HTTPS website."
+    );
+  }
 
+  const response = await fetch(form22File, { cache: "no-store" });
   if (!response.ok) {
     throw new Error(
-      "Could not load 22.pdf. Make sure it is in the project root.",
+      `Could not load Form 22 template (${form22File}; HTTP ${response.status}). ` +
+        "Make sure the PDF exists beside index.html."
     );
   }
 
