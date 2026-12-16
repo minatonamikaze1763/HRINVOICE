@@ -1177,15 +1177,18 @@ function collectInvoiceDraft() {
 }
 
 // Save current form values locally in this browser.
-function saveInvoiceDraft() {
+function saveInvoiceDraft(flushImmediately = false) {
   if (isRestoringDraft || !window.HRInvoiceAuth?.isAuthenticated()) return;
   clearTimeout(remoteDraftTimer);
   const fields = collectInvoiceDraft();
   // MongoDB draft is scoped to authenticated dealer on server; no shared localStorage.
-  remoteDraftTimer = setTimeout(() => {
-    window.HRInvoiceAuth.request("/api/hrinvoice/draft", { method: "PUT", body: { fields } })
-      .catch(error => console.error("Dealer draft save failed:", error.message));
-  }, 250);
+  const persist = () => {
+    window.HRInvoiceAuth.request("/api/hrinvoice/draft", {
+      method: "PUT", body: { fields }, keepalive: flushImmediately,
+    }).catch(error => console.error("Dealer draft save failed:", error.message));
+  };
+  if (flushImmediately) persist();
+  else remoteDraftTimer = setTimeout(persist, 250);
 }
 
 // Debounce frequent keystrokes slightly.
@@ -1229,14 +1232,14 @@ document.addEventListener("change", scheduleInvoiceDraftSave);
 // Save immediately when the page becomes hidden or is closed.
 window.addEventListener("pagehide", () => {
   clearTimeout(draftSaveTimer);
-  saveInvoiceDraft();
+  saveInvoiceDraft(true);
 });
 
 // Warn before an accidental reload or tab close.
 window.addEventListener("beforeunload", (event) => {
   // Ensure the latest values are saved before leaving.
   clearTimeout(draftSaveTimer);
-  saveInvoiceDraft();
+  saveInvoiceDraft(true);
 
   event.preventDefault();
   event.returnValue = "";
