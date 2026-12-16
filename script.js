@@ -496,7 +496,7 @@ function update() {
   safe("pSellerPhone", registeredDealer?.phone ? "Contact # " + registeredDealer.phone : "");
   safe("pInvoiceNo", (registeredDealer?.invoicePrefix || "") + value("invoiceNo"));
   safe("pDate", fmtDate);
-  safe("pSupply", value("supply"));
+  safe("pSupply", registeredDealer ? [registeredDealer.state, registeredDealer.stateCode].filter(Boolean).join(", ") : "");
   safe("pContactId", value("contactId"));
   safe("pCustomer", value("customer"));
   safe("pRelation", value("relation"));
