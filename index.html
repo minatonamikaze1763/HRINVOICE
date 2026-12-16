@@ -28,7 +28,16 @@
     </form>
   </section>
   <div id="hrAppShell" class="hr-app-shell" hidden>
-  <div class="hr-dealer-toolbar"><div><strong id="hrDealerIdentity">Dealer account</strong><span id="hrSessionExpiry"></span></div><button id="hrLogout" type="button">Log out</button></div>
+  <nav class="hr-dealer-toolbar" aria-label="Dealer workspace">
+    <div class="hr-nav-brand"><span class="hr-brand-mark" aria-hidden="true">NDC</span><div><strong>Next Dimension Customs</strong><span>Invoice workspace</span></div></div>
+    <div class="hr-nav-account"><strong id="hrDealerIdentity">Dealer account</strong><span id="hrSessionExpiry"></span></div>
+    <div class="hr-nav-actions">  <button type="button" id="notificationCenterBtn" class="notification-center-btn" aria-label="Open notifications"
+    aria-expanded="false" aria-controls="notificationPanel">
+    <span class="notification-bell">♧</span>
+    <span>Notifications</span>
+    <span id="notificationCount" class="notification-count hidden">0</span>
+  </button><button id="hrLogout" type="button">Log out</button></div>
+  </nav>
 
   <header>
     <div class="brand">NDC • DOCUMENT TOOLS</div>
@@ -521,12 +530,7 @@
      NDC NOTIFICATION CENTER
 ========================================== -->
 
-  <button type="button" id="notificationCenterBtn" class="notification-center-btn" aria-label="Open notifications"
-    aria-expanded="false" aria-controls="notificationPanel">
-    <span class="notification-bell">♧</span>
-    <span>Notifications</span>
-    <span id="notificationCount" class="notification-count hidden">0</span>
-  </button>
+
 
   <section id="notificationPanel" class="notification-panel hidden" aria-label="Notification history">
     <div class="notification-panel-header">
