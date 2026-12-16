@@ -10,6 +10,20 @@
   let expiryTimer;
   const $ = id => document.getElementById(id);
 
+  let busy = false;
+  function loading(message) {
+    busy = !!message;
+    $("hrPageLoading").hidden = !busy;
+    if (busy) $("hrLoadingText").textContent = message;
+  }
+  function confirmLogout() {
+    const dialog = $("hrLogoutDialog");
+    return new Promise(resolve => {
+      dialog.returnValue = "cancel";
+      dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true });
+      dialog.showModal();
+    });
+  }
   function clearSession() {
     window.resetHRInvoiceDraft?.();
     token = "";
@@ -30,10 +44,12 @@
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
     if (token) headers.Authorization = "Bearer " + token;
     let response;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
     try {
       response = await fetch(API + path, {
         method: options.method || "GET", headers, cache: "no-store",
-        keepalive: options.keepalive === true,
+        keepalive: options.keepalive === true, signal: controller.signal,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
       });
     } catch (_) {
@@ -41,7 +57,7 @@
         "Cannot connect to NDC Server. Check your internet connection and hosting origin. " +
         "Direct file:// pages may be blocked by production CORS; use an approved HTTPS website."
       );
-    }
+    } finally { clearTimeout(timeout); }
     const body = await response.json().catch(() => ({}));
     if (response.status === 401 || response.status === 403) {
       if (!path.endsWith("/auth/login")) clearSession();
@@ -106,12 +122,14 @@
   document.addEventListener("DOMContentLoaded", () => {
     const shell = $("hrAppShell");
     if (shell) shell.hidden = true;
-    $("hrLoginScreen").hidden = false;
+    $("hrLoginScreen").hidden = true;
     // Preserve the tab-scoped token until restore() validates it with the server.
     $("hrLoginForm").addEventListener("submit", async event => {
       event.preventDefault();
       const button = $("hrLoginButton");
+      if (busy) return;
       button.disabled = true; $("hrLoginError").textContent = "";
+      loading("Signing in…");
       try {
         const result = await request("/api/hrinvoice/auth/login", {
           method: "POST", body: { username: $("hrUsername").value.trim(), password: $("hrPassword").value },
@@ -121,14 +139,40 @@
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, expiresAt: result.expiresAt }));
         applyDealer(result.dealer);
         if (typeof window.restoreHRInvoiceDealerDraft === "function") await window.restoreHRInvoiceDealerDraft();
-      } catch (error) { clearSession(); $("hrLoginError").textContent = error.message; }
-      finally { button.disabled = false; }
+      } catch (error) { clearSession(); $("hrLoginError").textContent = error.message; notifyError(error.message); }
+      finally { button.disabled = false; loading(""); }
     });
     $("hrLogout").addEventListener("click", async () => {
-      try { if (token) { await window.flushHRInvoiceDraft?.(); await request("/api/hrinvoice/auth/logout", { method: "POST", body: {} }); } }
-      catch (_) {} finally { clearSession(); }
+      if (busy || $("hrLogoutDialog").open || !(await confirmLogout())) return;
+      loading("Saving settings and signing out…");
+      try {
+        if (token) {
+          await window.flushHRInvoiceDraft?.();
+          await request("/api/hrinvoice/auth/logout", { method: "POST", body: {} });
+        }
+        clearSession();
+        notifySuccess("Signed out successfully.");
+      } catch (error) { notifyError("Could not complete sign out: " + error.message); }
+      finally { loading(""); }
     });
-    restore();
+    loading("Checking session…");
+    restore().finally(() => loading(""));
+    async function recheck() {
+      if (busy || !token || document.hidden) return;
+      if (!expiryCheck()) return;
+      loading("Checking session…");
+      try {
+        const result = await request("/api/hrinvoice/auth/me");
+        expiresAt = Math.min(expiresAt, Date.parse(result.expiresAt));
+        applyDealer(result.dealer);
+      } catch (error) {
+        clearSession();
+        $("hrLoginError").textContent = error.message;
+        notifyError(error.message);
+      } finally { loading(""); }
+    }
+    window.addEventListener("pageshow", event => { if (event.persisted) recheck(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) recheck(); });
   });
   window.HRInvoiceAuth = {
     verify: async () => { if (!expiryCheck()) throw new Error("Dealer session expired. Sign in again."); const r = await request("/api/hrinvoice/auth/me"); applyDealer(r.dealer); return r.dealer; },
