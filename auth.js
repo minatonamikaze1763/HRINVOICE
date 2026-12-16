@@ -90,7 +90,7 @@
     } catch (error) { clearSession(); $("hrLoginError").textContent = error.message; }
   }
   document.addEventListener("DOMContentLoaded", () => {
-    clearSession();
+    // Preserve the tab-scoped token until restore() validates it with the server.
     $("hrLoginForm").addEventListener("submit", async event => {
       event.preventDefault();
       const button = $("hrLoginButton");
