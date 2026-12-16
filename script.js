@@ -1200,7 +1200,7 @@ function scheduleInvoiceDraftSave() {
 // Restore previously saved values.
 // Dealer drafts restore only after server authentication (see auth.js).
 const invoiceDraftRestored = false;
-try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (_) {}
+// Retain old local draft data for manual recovery, but never restore it into a different dealer account.
 
 // Always initialize the invoice date using the current local time.
 function setCurrentInvoiceDate() {
