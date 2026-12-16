@@ -28,10 +28,18 @@
     const headers = { Accept: "application/json" };
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
     if (token) headers.Authorization = "Bearer " + token;
-    const response = await fetch(API + path, {
-      method: options.method || "GET", headers, cache: "no-store",
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    });
+    let response;
+    try {
+      response = await fetch(API + path, {
+        method: options.method || "GET", headers, cache: "no-store",
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      });
+    } catch (_) {
+      throw new Error(
+        "Cannot connect to NDC Server. Check your internet connection and hosting origin. " +
+        "Direct file:// pages may be blocked by production CORS; use an approved HTTPS website."
+      );
+    }
     const body = await response.json().catch(() => ({}));
     if (response.status === 401 || response.status === 403) {
       if (!path.endsWith("/auth/login")) clearSession();
