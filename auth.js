@@ -90,6 +90,9 @@
     } catch (error) { clearSession(); $("hrLoginError").textContent = error.message; }
   }
   document.addEventListener("DOMContentLoaded", () => {
+    const shell = $("hrAppShell");
+    if (shell) shell.hidden = true;
+    $("hrLoginScreen").hidden = false;
     // Preserve the tab-scoped token until restore() validates it with the server.
     $("hrLoginForm").addEventListener("submit", async event => {
       event.preventDefault();
