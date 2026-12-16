@@ -49,7 +49,9 @@
     return body;
   }
   function expiryCheck() {
-    if (!token || !dealer || Date.now() >= expiresAt) {
+    // An anonymous login form must never be reset by background checks.
+    if (!token || !dealer) return false;
+    if (Date.now() >= expiresAt) {
       clearSession();
       return false;
     }
