@@ -1133,7 +1133,34 @@ let remoteDraftTimer = null;
 let savedDealerFields = {};
 let draftReady = false;
 let draftQueue = Promise.resolve();
-window.resetHRInvoiceDraft = () => { draftReady = false; clearTimeout(remoteDraftTimer); clearTimeout(draftSaveTimer); savedDealerFields = {}; };
+let draftRestoreGeneration = 0;
+
+function setDealerDraftState(state) {
+  const busy = state !== "ready";
+  const form = document.querySelector("#hrAppShell .form-body");
+  if (form) {
+    form.inert = busy;
+    form.setAttribute("aria-busy", String(busy));
+  }
+  const status = $("hrDraftStatus");
+  const retry = $("hrDraftRetry");
+  if (status) {
+    status.hidden = state === "ready";
+    status.textContent = state === "loading"
+      ? "Loading saved invoice draft…"
+      : state === "error" ? "Saved draft unavailable — retry before editing." : "";
+  }
+  if (retry) retry.hidden = state !== "error";
+}
+
+window.resetHRInvoiceDraft = () => {
+  draftRestoreGeneration++;
+  draftReady = false;
+  clearTimeout(remoteDraftTimer);
+  clearTimeout(draftSaveTimer);
+  savedDealerFields = {};
+  setDealerDraftState("ready");
+};
 
 window.updateHRInvoiceDealerPreview = () => {
   toggleSignStamp(false);
@@ -1142,32 +1169,57 @@ window.updateHRInvoiceDealerPreview = () => {
 
 window.restoreHRInvoiceDealerDraft = async function () {
   if (!window.HRInvoiceAuth?.isAuthenticated()) return;
-  const response = await window.HRInvoiceAuth.request("/api/hrinvoice/draft");
+  const account = window.HRInvoiceAuth.getDealer()?.id;
+  const generation = ++draftRestoreGeneration;
   draftReady = false;
-  for (const el of document.querySelectorAll("#hrAppShell .form-body input, #hrAppShell .form-body textarea, #hrAppShell .form-body select")) {
-    if (dealerIdentityFields.has(el.id) || el.id === "supply") continue;
-    if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
-    else if (el.tagName === "SELECT") el.selectedIndex = Math.max(0, Array.from(el.options).findIndex(o => o.defaultSelected));
-    else el.value = el.defaultValue;
-  }
-  setCurrentInvoiceDate();
-  isRestoringDraft = true;
+  setDealerDraftState("loading");
   try {
-    for (const [id, field] of Object.entries(response.draft || {})) {
-      if (dealerIdentityFields.has(id) || ["date", "cgstRate", "sgstRate"].includes(id)) continue;
-      const el = $(id);
-      if (!el || !field || el.type === "file" || el.type === "password") continue;
-      if (el.type === "checkbox" || el.type === "radio") el.checked = Boolean(field.checked);
-      else if (typeof field.value === "string") el.value = field.value;
+    const response = await window.HRInvoiceAuth.request("/api/hrinvoice/draft");
+    // An old request must never overwrite another dealer's data after logout.
+    if (generation !== draftRestoreGeneration ||
+        window.HRInvoiceAuth.getDealer()?.id !== account) return;
+    for (const el of document.querySelectorAll("#hrAppShell .form-body input, #hrAppShell .form-body textarea, #hrAppShell .form-body select")) {
+      if (dealerIdentityFields.has(el.id) || el.id === "supply") continue;
+      if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
+      else if (el.tagName === "SELECT") el.selectedIndex = Math.max(0, Array.from(el.options).findIndex(o => o.defaultSelected));
+      else el.value = el.defaultValue;
     }
-  } finally { isRestoringDraft = false; }
-  normalizeInvoiceNumber();
-  $("cgstRate").value = $("sgstRate").value = $("evVehicle").checked ? 2.5 : 9;
-  toggleSignStamp(false); toggleHpField(); updatePageTitle(); updateDownloadFormatLabel();
-  savedDealerFields = collectInvoiceDraft(); draftReady = true;
-  update();
+    setCurrentInvoiceDate();
+    isRestoringDraft = true;
+    try {
+      for (const [id, field] of Object.entries(response.draft || {})) {
+        if (dealerIdentityFields.has(id) || ["date", "cgstRate", "sgstRate"].includes(id)) continue;
+        const el = $(id);
+        if (!el || !field || el.type === "file" || el.type === "password") continue;
+        if (el.type === "checkbox" || el.type === "radio") el.checked = Boolean(field.checked);
+        else if (typeof field.value === "string") el.value = field.value;
+      }
+    } finally { isRestoringDraft = false; }
+    normalizeInvoiceNumber();
+    $("cgstRate").value = $("sgstRate").value = $("evVehicle").checked ? 2.5 : 9;
+    toggleSignStamp(false);
+    toggleHpField();
+    updatePageTitle();
+    updateDownloadFormatLabel();
+    savedDealerFields = collectInvoiceDraft();
+    draftReady = true;
+    update();
+    setDealerDraftState("ready");
+  } catch (error) {
+    if (generation === draftRestoreGeneration &&
+        window.HRInvoiceAuth.getDealer()?.id === account) {
+      // Prevent accidentally overwriting an existing remote draft after a failed fetch.
+      draftReady = false;
+      setDealerDraftState("error");
+    }
+    throw error;
+  }
 };
 
+$("hrDraftRetry")?.addEventListener("click", () => {
+  window.restoreHRInvoiceDealerDraft().catch(error =>
+    notifyError("Could not load saved invoice draft: " + error.message));
+});
 
 let draftSaveTimer = null;
 let isRestoringDraft = false;
