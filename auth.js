@@ -8,6 +8,8 @@
   let dealer = null;
   let expiresAt = 0;
   let expiryTimer;
+  let sessionGeneration = 0;
+  let stampPromise = Promise.resolve();
   const $ = id => document.getElementById(id);
 
   let busy = false;
@@ -25,6 +27,8 @@
     });
   }
   function clearSession() {
+    sessionGeneration++;
+    stampPromise = Promise.resolve();
     window.resetHRInvoiceDraft?.();
     token = "";
     dealer = null;
@@ -40,30 +44,61 @@
   }
 
   async function request(path, options = {}) {
+    const requestToken = token;
     const headers = { Accept: "application/json" };
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
-    if (token) headers.Authorization = "Bearer " + token;
-    let response;
+    if (requestToken) headers.Authorization = "Bearer " + requestToken;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const timeoutMs = options.timeoutMs || (path.endsWith("/auth/me") ? 8000 : path.endsWith("/auth/login") ? 12000 : 15000);
+    // Keep the deadline active through the response BODY, not just the headers.
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    let response, body;
     try {
       response = await fetch(API + path, {
         method: options.method || "GET", headers, cache: "no-store",
         keepalive: options.keepalive === true, signal: controller.signal,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
       });
-    } catch (_) {
-      throw new Error(
-        "Cannot connect to NDC Server. Check your internet connection and hosting origin. " +
-        "Direct file:// pages may be blocked by production CORS; use an approved HTTPS website."
-      );
-    } finally { clearTimeout(timeout); }
-    const body = await response.json().catch(() => ({}));
-    if (response.status === 401 || response.status === 403) {
-      if (!path.endsWith("/auth/login")) clearSession();
+      body = await response.json().catch(() => ({}));
+    } catch (error) {
+      if (error?.name === "AbortError") throw new Error("NDC Server did not respond in time. Please retry.");
+      throw new Error("Cannot connect to NDC Server. Check your internet connection and try again.");
+    } finally {
+      clearTimeout(timeout);
     }
-    if (!response.ok) throw new Error(body.error || "Server request failed.");
+    if ((response.status === 401 || response.status === 403) &&
+        !path.endsWith("/auth/login") && token === requestToken) {
+      clearSession();
+    }
+    if (!response.ok) throw new Error(body.error || "Server request failed (" + response.status + ").");
     return body;
+  }
+
+  function loadStampInBackground() {
+    const currentToken = token;
+    const currentDealer = dealer?.id;
+    stampPromise = request("/api/hrinvoice/stamp").then(result => {
+      if (token !== currentToken || dealer?.id !== currentDealer) return;
+      const stampUrl = typeof result.stampUrl === "string" ? result.stampUrl : "";
+      dealer = Object.freeze({ ...dealer, stampUrl });
+      const stamp = $("signStampImage");
+      if (stamp) {
+        if (stampUrl) stamp.src = stampUrl;
+        else stamp.removeAttribute("src");
+      }
+      window.updateHRInvoiceDealerPreview?.();
+    }).catch(error => {
+      // A slow asset must not block login or invalidate an otherwise valid session.
+      if (token === currentToken && dealer?.id === currentDealer && expiryCheck())
+        notifyError("Dealer stamp could not be loaded: " + error.message);
+    });
+  }
+  function loadDraftInBackground() {
+    const generation = sessionGeneration;
+    Promise.resolve().then(() => window.restoreHRInvoiceDealerDraft?.()).catch(error => {
+      if (sessionGeneration === generation && expiryCheck())
+        notifyError("Could not load saved invoice draft: " + error.message);
+    });
   }
   function expiryCheck() {
     // An anonymous login form must never be reset by background checks.
@@ -75,7 +110,9 @@
     return true;
   }
   function applyDealer(record) {
-    dealer = Object.freeze(record);
+    // Preserve the separately loaded stamp when /auth/me refreshes the identity.
+    const existingStamp = dealer?.id === record.id ? dealer.stampUrl : "";
+    dealer = Object.freeze({ ...record, stampUrl: record.stampUrl || existingStamp || "" });
     const mapping = {
       seller: record.name, sellerAddress: record.address, gstin: record.gstin,
       sellerPhone: record.phone, sellerState: record.state,
@@ -95,7 +132,7 @@
     if (heroPromo) heroPromo.hidden = !/hero/i.test(record.brand || "");
     const stamp = $("signStampImage");
     if (stamp) {
-      if (record.stampUrl) stamp.src = record.stampUrl;
+      if (dealer.stampUrl) stamp.src = dealer.stampUrl;
       else stamp.removeAttribute("src");
     }
     if ($("supply")) $("supply").value = [record.state, record.stateCode].filter(Boolean).join(", ");
@@ -109,15 +146,26 @@
     let saved = null;
     try { saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); } catch (_) {}
     if (!saved || !saved.token || !(Date.parse(saved.expiresAt) > Date.now())) {
-      clearSession(); return;
+      clearSession();
+      return;
     }
-    token = saved.token; expiresAt = Date.parse(saved.expiresAt);
+    token = saved.token;
+    expiresAt = Date.parse(saved.expiresAt);
     try {
       const result = await request("/api/hrinvoice/auth/me");
-      expiresAt = Math.min(expiresAt, Date.parse(result.expiresAt));
+      const serverExpiry = Date.parse(result.expiresAt);
+      if (!Number.isFinite(serverExpiry) || serverExpiry <= Date.now()) {
+        clearSession();
+        throw new Error("Dealer session expired. Sign in again.");
+      }
+      expiresAt = Math.min(expiresAt, serverExpiry);
       applyDealer(result.dealer);
-      if (typeof window.restoreHRInvoiceDealerDraft === "function") await window.restoreHRInvoiceDealerDraft();
-    } catch (error) { clearSession(); $("hrLoginError").textContent = error.message; }
+      loadDraftInBackground();
+      loadStampInBackground();
+    } catch (error) {
+      clearSession();
+      $("hrLoginError").textContent = error.message;
+    }
   }
   document.addEventListener("DOMContentLoaded", () => {
     const shell = $("hrAppShell");
@@ -138,7 +186,8 @@
         if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error("Invalid session expiry.");
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, expiresAt: result.expiresAt }));
         applyDealer(result.dealer);
-        if (typeof window.restoreHRInvoiceDealerDraft === "function") await window.restoreHRInvoiceDealerDraft();
+        loadDraftInBackground();
+        loadStampInBackground();
       } catch (error) { clearSession(); $("hrLoginError").textContent = error.message; notifyError(error.message); }
       finally { button.disabled = false; loading(""); }
     });
@@ -160,7 +209,20 @@
 
   });
   window.HRInvoiceAuth = {
-    verify: async () => { if (!expiryCheck()) throw new Error("Dealer session expired. Sign in again."); const r = await request("/api/hrinvoice/auth/me"); applyDealer(r.dealer); return r.dealer; },
+    verify: async () => {
+      if (!expiryCheck()) throw new Error("Dealer session expired. Sign in again.");
+      const r = await request("/api/hrinvoice/auth/me");
+      const nextExpiry = Date.parse(r.expiresAt);
+      if (!Number.isFinite(nextExpiry) || nextExpiry <= Date.now()) {
+        clearSession();
+        throw new Error("Dealer session expired. Sign in again.");
+      }
+      expiresAt = Math.min(expiresAt, nextExpiry);
+      applyDealer(r.dealer);
+      // Printing must not race the independently fetched dealer stamp.
+      await stampPromise;
+      return dealer;
+    },
     requireDealer: () => { if (!expiryCheck()) throw new Error("Dealer session expired. Sign in again."); return dealer; },
     request, isAuthenticated: expiryCheck,
     getDealer: () => dealer,
