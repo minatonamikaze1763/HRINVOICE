@@ -1,0 +1,34 @@
+name: HRInvoice login and session checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'auth.js'
+      - 'script.js'
+      - 'index.html'
+      - 'tests/auth.test.cjs'
+      - '.github/workflows/auth-check.yml'
+  pull_request:
+    paths:
+      - 'auth.js'
+      - 'script.js'
+      - 'index.html'
+      - 'tests/auth.test.cjs'
+      - '.github/workflows/auth-check.yml'
+
+jobs:
+  auth-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check auth.js
+          node --check script.js
+          node --check tests/auth.test.cjs
+      - name: Authentication regression tests
+        run: node --test tests/auth.test.cjs
