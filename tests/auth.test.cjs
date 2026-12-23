@@ -72,12 +72,13 @@ function harness(fetchHandler, savedSession) {
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-test("login unlocks workspace without waiting for draft or stamp", async () => {
+test("login unlocks workspace without waiting for draft and never requests a stamp", async () => {
   let completeDraft;
   const draftPending = new Promise(resolve => { completeDraft = resolve; });
+  const requests = [];
   const h = harness(async url => {
+    requests.push(url);
     if (url.endsWith("/auth/login")) return response({ token: "valid-token", expiresAt: expiry(), dealer });
-    if (url.endsWith("/stamp")) return response({ stampUrl: "https://example.test/stamp.png" });
     if (url.endsWith("/auth/me")) return response({ expiresAt: expiry(), dealer });
     throw new Error("Unexpected request: " + url);
   });
@@ -91,18 +92,15 @@ test("login unlocks workspace without waiting for draft or stamp", async () => {
   assert.equal(h.get("hrAppShell").hidden, false);
   await tick();
   assert.equal(h.window.restoreCalls, 1);
-  assert.equal(h.get("signStampImage").src, "https://example.test/stamp.png");
-  assert.equal(h.window.HRInvoiceAuth.getDealer().stampUrl, "https://example.test/stamp.png");
   assert.ok(h.store.getItem("ndc_hrinvoice_session_v1"));
   await h.window.HRInvoiceAuth.verify();
-  assert.equal(h.window.HRInvoiceAuth.getDealer().stampUrl, "https://example.test/stamp.png");
+  assert.equal(requests.some(url => url.endsWith("/stamp")), false);
   completeDraft();
 });
 
 test("existing session shows workspace before slow draft restoration completes", async () => {
   const h = harness(async url => {
     if (url.endsWith("/auth/me")) return response({ expiresAt: expiry(), dealer });
-    if (url.endsWith("/stamp")) return response({ stampUrl: "" });
     throw new Error("Unexpected request: " + url);
   }, { token: "previous-token", expiresAt: expiry() });
   h.window.restoreHRInvoiceDealerDraft = () => { h.window.restoreCalls++; return new Promise(() => {}); };

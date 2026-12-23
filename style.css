@@ -554,7 +554,7 @@ button:hover {
 }
 
 /* =========================================
-   SIGNATURES AND SIGNATURE STAMP
+   SIGNATURES
 ========================================= */
 
 .invoice .signatures {
@@ -589,15 +589,6 @@ button:hover {
   position: relative;
 }
 
-.company-signature .signstamp {
-  position: absolute;
-  top: -15px;
-  left: 100px;
-  z-index: 11;
-  max-width: 230px;
-  max-height: 95px;
-  height: auto;
-}
 
 /* =========================================
    HERO APP DOWNLOAD IMAGE
@@ -836,7 +827,7 @@ button:hover {
 }
 
 /* =========================================
-   INCLUDE SIGNATURE STAMP CHECKBOX
+   CHECKBOX CONTROLS
 ========================================= */
 
 .stamp-toggle {

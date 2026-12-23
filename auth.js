@@ -9,8 +9,8 @@
   let expiresAt = 0;
   let expiryTimer;
   let sessionGeneration = 0;
-  let stampPromise = Promise.resolve();
-  let stampError = null;
+
+
   const $ = id => document.getElementById(id);
 
   let busy = false;
@@ -29,8 +29,8 @@
   }
   function clearSession() {
     sessionGeneration++;
-    stampPromise = Promise.resolve();
-    stampError = null;
+
+
     window.resetHRInvoiceDraft?.();
     token = "";
     dealer = null;
@@ -42,7 +42,7 @@
     $("hrPassword").value = "";
     for (const id of locked) { if ($(id)) $(id).value = ""; }
     if ($("hrDealerLogo")) { $("hrDealerLogo").removeAttribute("src"); $("hrDealerLogo").hidden = true; }
-    if ($("signStampImage")) $("signStampImage").removeAttribute("src");
+
   }
 
   async function request(path, options = {}) {
@@ -51,7 +51,7 @@
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
     if (requestToken) headers.Authorization = "Bearer " + requestToken;
     const controller = new AbortController();
-    const timeoutMs = options.timeoutMs || (path.endsWith("/auth/me") ? 8000 : path.endsWith("/auth/login") ? 12000 : 15000);
+    const timeoutMs = options.timeoutMs || (path.endsWith("/auth/me") ? 30000 : path.endsWith("/auth/login") ? 60000 : 15000);
     // Keep the deadline active through the response BODY, not just the headers.
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     let response, body;
@@ -81,28 +81,6 @@
     return body;
   }
 
-  function loadStampInBackground() {
-    const currentToken = token;
-    const currentDealer = dealer?.id;
-    stampError = null;
-    stampPromise = request("/api/hrinvoice/stamp", { timeoutMs: 30000 }).then(result => {
-      if (token !== currentToken || dealer?.id !== currentDealer) return;
-      const stampUrl = typeof result.stampUrl === "string" ? result.stampUrl : "";
-      dealer = Object.freeze({ ...dealer, stampUrl });
-      const stamp = $("signStampImage");
-      if (stamp) {
-        if (stampUrl) stamp.src = stampUrl;
-        else stamp.removeAttribute("src");
-      }
-      window.updateHRInvoiceDealerPreview?.();
-    }).catch(error => {
-      // A slow asset must not block login or invalidate an otherwise valid session.
-      if (token === currentToken && dealer?.id === currentDealer && expiryCheck() && !dealer.stampUrl) {
-        stampError = error;
-        notifyError("Dealer stamp could not be loaded: " + error.message);
-      }
-    });
-  }
   function loadDraftInBackground() {
     const generation = sessionGeneration;
     Promise.resolve().then(() => window.restoreHRInvoiceDealerDraft?.()).catch(error => {
@@ -120,9 +98,7 @@
     return true;
   }
   function applyDealer(record) {
-    // Preserve the separately loaded stamp when /auth/me refreshes the identity.
-    const existingStamp = dealer?.id === record.id ? dealer.stampUrl : "";
-    dealer = Object.freeze({ ...record, stampUrl: record.stampUrl || existingStamp || "" });
+    dealer = Object.freeze({ ...record });
     const mapping = {
       seller: record.name, sellerAddress: record.address, gstin: record.gstin,
       sellerPhone: record.phone, sellerState: record.state,
@@ -140,11 +116,6 @@
     }
     const heroPromo = document.querySelector(".hero-app-promo");
     if (heroPromo) heroPromo.hidden = !/hero/i.test(record.brand || "");
-    const stamp = $("signStampImage");
-    if (stamp) {
-      if (dealer.stampUrl) stamp.src = dealer.stampUrl;
-      else stamp.removeAttribute("src");
-    }
     if ($("supply")) $("supply").value = [record.state, record.stateCode].filter(Boolean).join(", ");
     $("hrLoginScreen").hidden = true;
     $("hrAppShell").hidden = false;
@@ -171,7 +142,7 @@
       expiresAt = Math.min(expiresAt, serverExpiry);
       applyDealer(result.dealer);
       loadDraftInBackground();
-      loadStampInBackground();
+
     } catch (error) {
       clearSession();
       $("hrLoginError").textContent = error.message;
@@ -197,7 +168,7 @@
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, expiresAt: result.expiresAt }));
         applyDealer(result.dealer);
         loadDraftInBackground();
-        loadStampInBackground();
+
       } catch (error) { clearSession(); $("hrLoginError").textContent = error.message; notifyError(error.message); }
       finally { button.disabled = false; loading(""); }
     });
@@ -229,18 +200,7 @@
       }
       expiresAt = Math.min(expiresAt, nextExpiry);
       applyDealer(r.dealer);
-      // Printing must not race the independently fetched dealer stamp.
-      await stampPromise;
-      if (stampError && $("includeSignStamp")?.checked) {
-        loadStampInBackground();
-        await stampPromise;
-        if (stampError) throw new Error("Dealer stamp unavailable. Retry before exporting.");
-      }
       if (!expiryCheck()) throw new Error("Dealer session expired. Sign in again.");
-      const stamp = $("signStampImage");
-      if ($("includeSignStamp")?.checked && dealer.stampUrl && typeof stamp?.decode === "function") {
-        await stamp.decode();
-      }
       return dealer;
     },
     requireDealer: () => { if (!expiryCheck()) throw new Error("Dealer session expired. Sign in again."); return dealer; },

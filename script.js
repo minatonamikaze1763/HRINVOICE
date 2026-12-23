@@ -1163,7 +1163,6 @@ window.resetHRInvoiceDraft = () => {
 };
 
 window.updateHRInvoiceDealerPreview = () => {
-  toggleSignStamp(false);
   update();
 };
 
@@ -1197,7 +1196,6 @@ window.restoreHRInvoiceDealerDraft = async function () {
     } finally { isRestoringDraft = false; }
     normalizeInvoiceNumber();
     $("cgstRate").value = $("sgstRate").value = $("evVehicle").checked ? 2.5 : 9;
-    toggleSignStamp(false);
     toggleHpField();
     updatePageTitle();
     updateDownloadFormatLabel();
@@ -1428,34 +1426,6 @@ payment.addEventListener("change", toggleHpField);
 
 // Apply on page load
 toggleHpField();
-
-/* ==========================================
-   SESSION-ONLY SIGNATURE STAMP TOGGLE
-========================================== */
-
-const includeSignStamp = $("includeSignStamp");
-const signStampImage = $("signStampImage");
-
-function toggleSignStamp(showNotification = false) {
-  if (!includeSignStamp || !signStampImage) return;
-
-  signStampImage.classList.toggle("hidden", !includeSignStamp.checked || !window.HRInvoiceAuth?.getDealer()?.stampUrl);
-  if (showNotification) {
-    notifyInfo(
-      includeSignStamp.checked
-        ? "Signature stamp included"
-        : "Signature stamp excluded",
-    );
-  }
-}
-
-if (includeSignStamp && signStampImage) {
-  // Default checked state comes from index.html.
-  toggleSignStamp();
-
-  // Apply changes immediately to the invoice preview.
-  includeSignStamp.addEventListener("change", () => toggleSignStamp(true));
-}
 
 /* ==========================================
    EV VEHICLE — GST RATE TOGGLE
