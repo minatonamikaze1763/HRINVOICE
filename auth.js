@@ -10,6 +10,7 @@
   let expiryTimer;
   let sessionGeneration = 0;
   let stampPromise = Promise.resolve();
+  let stampError = null;
   const $ = id => document.getElementById(id);
 
   let busy = false;
@@ -29,6 +30,7 @@
   function clearSession() {
     sessionGeneration++;
     stampPromise = Promise.resolve();
+    stampError = null;
     window.resetHRInvoiceDraft?.();
     token = "";
     dealer = null;
@@ -82,7 +84,8 @@
   function loadStampInBackground() {
     const currentToken = token;
     const currentDealer = dealer?.id;
-    stampPromise = request("/api/hrinvoice/stamp").then(result => {
+    stampError = null;
+    stampPromise = request("/api/hrinvoice/stamp", { timeoutMs: 30000 }).then(result => {
       if (token !== currentToken || dealer?.id !== currentDealer) return;
       const stampUrl = typeof result.stampUrl === "string" ? result.stampUrl : "";
       dealer = Object.freeze({ ...dealer, stampUrl });
@@ -94,8 +97,10 @@
       window.updateHRInvoiceDealerPreview?.();
     }).catch(error => {
       // A slow asset must not block login or invalidate an otherwise valid session.
-      if (token === currentToken && dealer?.id === currentDealer && expiryCheck())
+      if (token === currentToken && dealer?.id === currentDealer && expiryCheck() && !dealer.stampUrl) {
+        stampError = error;
         notifyError("Dealer stamp could not be loaded: " + error.message);
+      }
     });
   }
   function loadDraftInBackground() {
@@ -226,6 +231,16 @@
       applyDealer(r.dealer);
       // Printing must not race the independently fetched dealer stamp.
       await stampPromise;
+      if (stampError && $("includeSignStamp")?.checked) {
+        loadStampInBackground();
+        await stampPromise;
+        if (stampError) throw new Error("Dealer stamp unavailable. Retry before exporting.");
+      }
+      if (!expiryCheck()) throw new Error("Dealer session expired. Sign in again.");
+      const stamp = $("signStampImage");
+      if ($("includeSignStamp")?.checked && dealer.stampUrl && typeof stamp?.decode === "function") {
+        await stamp.decode();
+      }
       return dealer;
     },
     requireDealer: () => { if (!expiryCheck()) throw new Error("Dealer session expired. Sign in again."); return dealer; },
