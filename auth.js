@@ -59,7 +59,12 @@
         keepalive: options.keepalive === true, signal: controller.signal,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
       });
-      body = await response.json().catch(() => ({}));
+      try { body = await response.json(); }
+      catch (error) {
+        // Network aborts are not malformed JSON; never turn them into success.
+        if (controller.signal.aborted || error?.name === "AbortError") throw error;
+        body = {};
+      }
     } catch (error) {
       if (error?.name === "AbortError") throw new Error("NDC Server did not respond in time. Please retry.");
       throw new Error("Cannot connect to NDC Server. Check your internet connection and try again.");
