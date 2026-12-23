@@ -9,10 +9,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script async src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="auth.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
+  <script async src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
 </head>
 
 <body>
@@ -36,7 +36,7 @@
   <nav class="hr-dealer-toolbar" aria-label="Dealer workspace">
     <div class="hr-nav-brand"><span class="hr-brand-mark" aria-hidden="true">NDC</span><div><strong>Next Dimension Customs</strong><span>Invoice workspace</span></div></div>
     <div class="hr-nav-account"><strong id="hrDealerIdentity">Dealer account</strong><span id="hrSessionExpiry"></span></div>
-    <div class="hr-nav-actions">  <button type="button" id="notificationCenterBtn" class="notification-center-btn" aria-label="Open notifications"
+    <div class="hr-nav-actions"><span id="hrDraftStatus" class="hr-draft-status" role="status" hidden></span><button type="button" id="hrDraftRetry" class="hr-draft-retry" hidden>Retry draft</button><button type="button" id="notificationCenterBtn" class="notification-center-btn" aria-label="Open notifications"
     aria-expanded="false" aria-controls="notificationPanel">
     <span class="notification-bell">♧</span>
     <span>Notifications</span>
